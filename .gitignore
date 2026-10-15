@@ -1,0 +1,108 @@
+# Secrets and credentials
+.env
+.env.*
+!.env.example
+config.php
+*.pem
+*.key
+*.jks
+*.keystore
+key.properties
+
+# Python
+venv/
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# Node.js
+node_modules/
+*.msi
+
+# Flutter
+.dart_tool/
+.flutter-plugins
+.flutter-plugins-dependencies
+build/
+.gradle/
+local.properties
+
+# Machine learning
+MY_data/
+YOLO_data/
+datasets/
+yolo_runs/
+runs/
+*.pt
+*.keras
+
+# Development tools
+.vscode/
+.idea/
+.claude/
+.wrangler/
+
+# Temporary files
+*.log
+*.tmp
+.DS_Store
+Thumbs.db
+# Secrets and credentials
+.env
+.env.*
+!.env.example
+config.php
+*.pem
+*.key
+*.jks
+*.keystore
+key.properties
+
+# Python
+venv/
+.venv/
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# Node.js
+node_modules/
+*.msi
+
+# Flutter
+.dart_tool/
+.flutter-plugins
+.flutter-plugins-dependencies
+build/
+.gradle/
+local.properties
+
+# Machine learning
+MY_data/
+YOLO_data/
+datasets/
+yolo_runs/
+runs/
+*.pt
+*.keras
+
+# Development tools
+.vscode/
+.idea/
+.claude/
+.wrangler/
+
+# Temporary files
+*.log
+*.tmp
+.DS_Store
+Thumbs.db
+
+
+# Additional generated files
+*.iml
+*.class
+mobile/android/app/bin/
+backend/downloads/
+*.apk
