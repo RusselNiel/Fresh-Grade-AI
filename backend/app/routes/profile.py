@@ -1,171 +1,300 @@
-from datetime import datetime
+ 
+from typing import Literal, Optional
 
-from fastapi import APIRouter
-from pydantic import BaseModel
+from fastapi import APIRouter, HTTPException, status
+from pydantic import BaseModel, Field
 
 from app.database.connection import get_connection
+from app.routes.auth import _hash_password, _verify_password
 
-router = APIRouter()
+router = APIRouter(tags=["Profile"])
 
+
+# ============================================================
+# PYDANTIC SCHEMAS
+# ============================================================
 
 class ProfileIn(BaseModel):
-    user_id: int
-    full_name: str = ""
-    purok: str = ""
-    barangay: str = ""
-    city: str = ""
-    province: str = ""
-    organization: str = ""
+    province: str = Field(min_length=1, max_length=100)
+    municipality: str = Field(min_length=1, max_length=100)
+    barangay: str = Field(min_length=1, max_length=100)
+    purok: str = Field(min_length=1, max_length=100)
+    role: Literal["Farmer", "Vendor", "Consumer"]
 
 
-def _error(message: str) -> dict:
-    return {"status": "error", "message": message}
+class ChangePasswordIn(BaseModel):
+    username: str = Field(min_length=1, max_length=100)
+    current_password: Optional[str] = None
+    old_password: Optional[str] = None
+    new_password: Optional[str] = Field(
+        default=None, min_length=8, max_length=128
+    )
+    password: Optional[str] = None
 
 
-def _success(message: str, profile: dict | None = None) -> dict:
-    return {"status": "success", "message": message, "profile": profile}
+# ============================================================
+# PASSWORD HELPERS
+# Use the SAME hashing functions as auth.py registration/login.
+# ============================================================
+
+def verify_user_password(plain_input: str, stored_hash: str) -> bool:
+    if not plain_input or not stored_hash:
+        return False
+
+    return _verify_password(plain_input, stored_hash)
 
 
-def _to_profile(row) -> dict:
-    updated = row[8]
-    return {
-        "id": row[0],
-        "user_id": row[1],
-        "full_name": row[2],
-        "purok": row[3],
-        "barangay": row[4],
-        "city": row[5],
-        "province": row[6],
-        "organization": row[7],
-        "updated_at": updated.isoformat(sep=" ", timespec="seconds")
-        if isinstance(updated, datetime)
-        else updated,
-    }
+def hash_user_password(plain_password: str) -> str:
+    return _hash_password(plain_password)
 
 
-_SELECT = """
-    SELECT id, user_id, full_name, purok, barangay, city, province,
-           organization, updated_at
-    FROM profiles
-"""
+# ============================================================
+# CHANGE PASSWORD
+# ============================================================
 
+@router.post("/change-password")
+@router.post("/auth/change-password")
+@router.post("/profile/change-password")
+@router.put("/change-password")
+@router.put("/auth/change-password")
+def change_password(data: ChangePasswordIn):
+    username = data.username.strip()
 
-@router.post("/profile")
-def save_profile(payload: ProfileIn):
-    """Create or update the signed-in user's profile (one row per user)."""
-    full_name = payload.full_name.strip()
-    purok = payload.purok.strip()
-    barangay = payload.barangay.strip()
-    city = payload.city.strip()
-    province = payload.province.strip()
-    organization = payload.organization.strip()
+    # Do not strip passwords. Spaces can be part of a password.
+    current_password = (
+        data.current_password
+        if data.current_password is not None
+        else data.old_password
+    )
+    new_password = (
+        data.new_password
+        if data.new_password is not None
+        else data.password
+    )
 
-    if not all([full_name, purok, barangay, city, province]):
-        return _error("Please fill in all required fields.")
+    if not username:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Please provide your username.",
+        )
+
+    if not current_password:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Please enter your current password.",
+        )
+
+    if new_password is None or len(new_password) < 8:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="The new password must be at least 8 characters long.",
+        )
+
+    if len(new_password) > 128:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="The new password must not exceed 128 characters.",
+        )
+
+    if current_password == new_password:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="The new password must be different from your current password.",
+        )
 
     connection = None
+    cursor = None
+
     try:
         connection = get_connection()
         cursor = connection.cursor()
-
-        cursor.execute("SELECT 1 FROM users WHERE id = %s;", (payload.user_id,))
-        if cursor.fetchone() is None:
-            cursor.close()
-            return _error("User not found. Please log in again.")
 
         cursor.execute(
             """
-            INSERT INTO profiles
-                (user_id, full_name, purok, barangay, city, province, organization)
-            VALUES (%s, %s, %s, %s, %s, %s, %s)
-            ON CONFLICT (user_id) DO UPDATE SET
-                full_name    = EXCLUDED.full_name,
-                purok        = EXCLUDED.purok,
-                barangay     = EXCLUDED.barangay,
-                city         = EXCLUDED.city,
-                province     = EXCLUDED.province,
-                organization = EXCLUDED.organization,
-                updated_at   = NOW()
-            RETURNING id, user_id, full_name, purok, barangay, city,
-                      province, organization, updated_at;
+            SELECT id, password_hash, username
+            FROM users
+            WHERE LOWER(username) = LOWER(%s)
+               OR LOWER(email) = LOWER(%s)
+            LIMIT 1
             """,
-            (
-                payload.user_id,
-                full_name,
-                purok,
-                barangay,
-                city,
-                province,
-                organization,
-            ),
+            (username, username),
         )
 
-        row = cursor.fetchone()
-        connection.commit()
-        cursor.close()
+        user = cursor.fetchone()
 
-        return _success("Profile saved successfully!", _to_profile(row))
+        if user is None:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="User account was not found.",
+            )
 
-    except Exception as e:
-        if connection is not None:
+        user_id, stored_hash, db_username = user
+
+        if not stored_hash or not verify_user_password(
+            current_password, str(stored_hash)
+        ):
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Incorrect current password.",
+            )
+
+        # Generate a password hash using the same method as auth.py.
+        new_password_hash = hash_user_password(new_password)
+
+        cursor.execute(
+            """
+            UPDATE users
+            SET password_hash = %s,
+                updated_at = NOW()
+            WHERE id = %s
+            """,
+            (new_password_hash, user_id),
+        )
+
+        if cursor.rowcount != 1:
             connection.rollback()
-        return _error(str(e))
+            raise HTTPException(
+                status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+                detail="Password could not be updated.",
+            )
 
-    finally:
-        if connection is not None:
-            connection.close()
-
-
-@router.get("/profile/{user_id}")
-def get_profile(user_id: int):
-    connection = None
-    try:
-        connection = get_connection()
-        cursor = connection.cursor()
-
-        cursor.execute(_SELECT + " WHERE user_id = %s;", (user_id,))
-        row = cursor.fetchone()
-        cursor.close()
-
-        if row is None:
-            return {
-                "status": "success",
-                "message": "No profile saved yet.",
-                "profile": None,
-            }
-
-        return _success("ok", _to_profile(row))
-
-    except Exception as e:
-        return _error(str(e))
-
-    finally:
-        if connection is not None:
-            connection.close()
-
-
-@router.get("/profiles")
-def list_profiles():
-    """Every saved profile - handy for checking the table from a browser."""
-    connection = None
-    try:
-        connection = get_connection()
-        cursor = connection.cursor()
-
-        cursor.execute(_SELECT + " ORDER BY updated_at DESC;")
-        rows = cursor.fetchall()
-        cursor.close()
+        connection.commit()
 
         return {
             "status": "success",
-            "message": "ok",
-            "count": len(rows),
-            "profiles": [_to_profile(row) for row in rows],
+            "message": "Password changed successfully.",
+            "username": db_username,
         }
 
-    except Exception as e:
-        return _error(str(e))
+    except HTTPException:
+        if connection is not None:
+            connection.rollback()
+        raise
+
+    except Exception:
+        if connection is not None:
+            connection.rollback()
+
+        # Keep database details and password information out of the response.
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="A server error occurred while changing the password.",
+        )
 
     finally:
+        if cursor is not None:
+            cursor.close()
         if connection is not None:
             connection.close()
+
+
+# ============================================================
+# GET USER PROFILE
+# ============================================================
+
+@router.get("/{username}")
+def get_profile(username: str):
+    connection = None
+    cursor = None
+
+    try:
+        connection = get_connection()
+        cursor = connection.cursor()
+
+        cursor.execute(
+            """
+            SELECT province, municipality, barangay, purok, role
+            FROM user_profiles
+            WHERE LOWER(username) = LOWER(%s)
+            """,
+            (username.strip(),),
+        )
+
+        row = cursor.fetchone()
+
+        profile = None
+        if row is not None:
+            profile = {
+                "province": row[0],
+                "municipality": row[1],
+                "barangay": row[2],
+                "purok": row[3],
+                "role": row[4],
+            }
+
+        return {
+            "status": "success",
+            "profile": profile,
+        }
+
+    except Exception:
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Unable to load the user profile.",
+        )
+
+    finally:
+        if cursor is not None:
+            cursor.close()
+        if connection is not None:
+            connection.close()
+
+
+# ============================================================
+# SAVE OR UPDATE USER PROFILE
+# ============================================================
+
+@router.post("/{username}")
+def save_profile(username: str, data: ProfileIn):
+    connection = None
+    cursor = None
+
+    try:
+        connection = get_connection()
+        cursor = connection.cursor()
+
+        cursor.execute(
+            """
+            INSERT INTO user_profiles
+                (username, province, municipality, barangay, purok, role)
+            VALUES (%s, %s, %s, %s, %s, %s)
+            ON CONFLICT (username) DO UPDATE SET
+                province = EXCLUDED.province,
+                municipality = EXCLUDED.municipality,
+                barangay = EXCLUDED.barangay,
+                purok = EXCLUDED.purok,
+                role = EXCLUDED.role,
+                updated_at = NOW()
+            """,
+            (
+                username.strip(),
+                data.province.strip(),
+                data.municipality.strip(),
+                data.barangay.strip(),
+                data.purok.strip(),
+                data.role,
+            ),
+        )
+
+        connection.commit()
+
+        return {
+            "status": "success",
+            "message": "Profile saved successfully.",
+        }
+
+    except Exception:
+        if connection is not None:
+            connection.rollback()
+
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail="Unable to save the user profile.",
+        )
+
+    finally:
+        if cursor is not None:
+            cursor.close()
+        if connection is not None:
+            connection.close()
+ 
