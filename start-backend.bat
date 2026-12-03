@@ -13,20 +13,25 @@ for /f "tokens=2 delims=:" %%a in ('ipconfig ^| findstr /i "IPv4"') do echo     
 echo.
 
 rem ---- quick check: is PostgreSQL reachable? ----
-"venv\Scripts\python.exe" -c "import psycopg2; psycopg2.connect(host='localhost', port=5432, database='cognitrix', user='postgres', password='4545').close(); print('  Database: OK')"
+"venv\Scripts\python.exe" -c "from app.database.connection import get_connection; get_connection().close(); print('  Database: OK')"
 if errorlevel 1 (
     echo   Database: NOT REACHABLE - start the PostgreSQL service first.
     echo.
 )
 
-echo   Starting server on http://0.0.0.0:80  - open  http://YOUR-PC-IP ...
+echo   Starting server on http://0.0.0.0:8000  - open  http://YOUR-PC-IP:8000 ...
 echo   Keep this window open. Close it to stop the server.
 echo.
 echo ============================================================
 echo.
 
-"venv\Scripts\python.exe" -m uvicorn app.main:app --host 0.0.0.0 --port 80
+"venv\Scripts\python.exe" -m uvicorn app.main:app --host 0.0.0.0 --port 8000
 
 echo.
 echo Server stopped.
 pause
+
+@REM  ./venv/Scripts/python.exe -m uvicorn app.main:app --reload
+@REM  ./venv/Scripts/python.exe -m uvicorn app.main:app --host 0.0.0.0 --port 8000 --reload
+
+@REM  ./venv/Scripts/python.exe start_backend.py
