@@ -1,0 +1,11 @@
+# FASTAPI BACKEND
+fastapi==0.141.1
+uvicorn==0.53.0
+python-dotenv==1.2.3
+python-multipart
+pydantic==2.13.5
+email-validator==2.3.0
+httpx==0.28.1
+
+# DATABASE
+psycopg2-binary==2.9.13
