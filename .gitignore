@@ -106,3 +106,7 @@ Thumbs.db
 mobile/android/app/bin/
 backend/downloads/
 *.apk
+
+# Local administrative scripts
+backend/reset_default_admin.py
+backend/setup_email.py
