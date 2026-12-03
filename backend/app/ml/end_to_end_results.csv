@@ -1,0 +1,8 @@
+﻿Test Image,Detection Time (s),Classification Time (s),End-to-End Time (s),Successful Runs,Failed Runs
+A1.jpg,0.1099,0.4256,2.1397,10,0
+appl1.webp,0.1043,0.8278,4.3450,10,0
+apple rotten.jpg,0.0873,0.1876,0.6191,10,0
+apple2.jpg,0.0963,0.3824,2.0330,10,0
+many apple.jpg,N/A,N/A,N/A,0,10
+rotten and fresh apple.jpg,0.0958,0.1920,0.7292,10,0
+Average,0.0987,0.4031,1.9732,50,10
