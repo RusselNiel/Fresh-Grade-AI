@@ -1,5 +1,6 @@
+
 name: cognitrix_mobile
-description: COGNITRIX mobile user application.
+description: "FreshGrade AI — mobile fruit quality & disease detection app."
 publish_to: 'none'
 
 version: 1.0.0+1
@@ -12,14 +13,39 @@ dependencies:
     sdk: flutter
 
   cupertino_icons: ^1.0.8
-  http: ^1.6.0
+  http: ^1.2.2
   shared_preferences: ^2.3.3
+  image_picker: ^1.1.2
+  google_fonts: ^6.2.1
+  file_picker: ^8.3.7
+  bonsoir: ^7.1.5
+  camera: ^0.12.2
+  webview_flutter: ^4.14.1
+  web: ^1.1.2
+  file_saver: 0.3.1
+  pdf: 3.11.3
+  url_launcher: ^6.3.3
 
 dev_dependencies:
   flutter_test:
     sdk: flutter
 
   flutter_lints: ^5.0.0
+  flutter_launcher_icons: ^0.14.4
 
 flutter:
   uses-material-design: true
+
+  assets:
+    - assets/images/
+
+flutter_launcher_icons:
+  android: true
+  ios: true
+  image_path: "assets/images/fresh_grade_logo.png"
+
+  web:
+    generate: true
+    image_path: "assets/images/fresh_grade_logo.png"
+    background_color: "#064E3B"
+    theme_color: "#064E3B"
